@@ -183,18 +183,38 @@ function Read-Pin {
 }
 
 # Download URL to FILE (in submodules\.downloads) and check its sha256.
+# Retried, spaced out, on a failed connection AND on a wrong checksum (a
+# cut-off or substituted download): some of these come from one small
+# server, and a passing failure there should not fail a release build.
 function Get-Pinned {
     param([Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][string]$File,
           [Parameter(Mandatory)][string]$Sha256)
     $path = Join-Path $FPP_DL_DIR $File
-    if (-not (Test-Path $path) -or (Get-FileHash $path -Algorithm SHA256).Hash -ne $Sha256.ToUpper()) {
+    $want = $Sha256.ToUpper()
+    if ((Test-Path $path) -and (Get-FileHash $path -Algorithm SHA256).Hash -eq $want) { return $path }
+    $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is 10x slower drawing progress
+    $delays = 0, 15, 60, 180
+    $why = ''
+    for ($i = 0; $i -lt $delays.Count; $i++) {
+        if ($delays[$i]) {
+            Write-Host "    attempt $i failed ($why); retrying in $($delays[$i])s" -ForegroundColor Yellow
+            Start-Sleep -Seconds $delays[$i]
+        }
+        Remove-Item $path -Force -ErrorAction SilentlyContinue
         Write-Host "    downloading $Url" -ForegroundColor DarkGray
-        $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is 10x slower drawing progress
-        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $path
+        try { $resp = Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -Uri $Url -OutFile $path -PassThru }
+        catch { $why = $_.Exception.Message; continue }
+        $got = (Get-FileHash $path -Algorithm SHA256).Hash
+        if ($got -eq $want) { return $path }
+        # Say what arrived instead: a cut-off file, or a page some filter
+        # served with status 200 (its type and first bytes tell which).
+        $bytes = [IO.File]::ReadAllBytes($path)
+        $first = -join ($bytes[0..([Math]::Min(159, $bytes.Length - 1))] | ForEach-Object { if ($_ -ge 32 -and $_ -lt 127) { [char]$_ } else { '.' } })
+        $why = "got $($bytes.Length) bytes (HTTP $($resp.StatusCode), $($resp.Headers['Content-Type'])) with sha256 $got, " +
+               "expected $Sha256; it begins: $first"
     }
-    $got = (Get-FileHash $path -Algorithm SHA256).Hash
-    if ($got -ne $Sha256.ToUpper()) { throw "$File has sha256 $got, expected $Sha256" }
-    return $path
+    Remove-Item $path -Force -ErrorAction SilentlyContinue
+    throw "downloading $Url failed $($delays.Count) times; last: $why"
 }
 
 # Run an Inno Setup installer silently into a scratch folder, copy what it
