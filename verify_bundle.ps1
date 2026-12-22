@@ -19,7 +19,7 @@ $failures = New-Object System.Collections.Generic.List[string]
 $reloc = Join-Path $env:TEMP ("fpp-bundle-verify-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 Write-Host "    copying the bundle to $reloc" -ForegroundColor DarkGray
 New-Item -ItemType Directory -Force -Path $reloc | Out-Null
-foreach ($d in 'bin', 'lib', 'include', 'gstreamer', 'php') {
+foreach ($d in 'bin', 'lib', 'include', 'gstreamer', 'php', 'licenses') {
     $src = Join-Path $Bundle $d
     if (-not (Test-Path $src)) { $failures.Add("the bundle has no $d\"); continue }
     & robocopy $src (Join-Path $reloc $d) /E /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -77,7 +77,18 @@ try {
     $jqVer = & (Join-Path $reloc 'bin\jq.exe') --version
     $gm = & (Join-Path $reloc 'bin\gm.exe') version 2>&1 | Select-Object -First 1
     if ($gm -notmatch '^GraphicsMagick (\S+)') { $failures.Add("gm version printed: $gm") } else { $gmVer = $Matches[1] }
-    Write-Host "    php $phpVer, $jqVer, GraphicsMagick $gmVer" -ForegroundColor DarkGray
+    # busybox as FPP uses it: sh -c running a pipeline of its own applets.
+    # No double quotes inside the argument: PowerShell 5.1 drops them when it
+    # builds a native command line.
+    $ErrorActionPreference = 'Continue'
+    $bb = & (Join-Path $reloc 'bin\busybox.exe') sh -c 'seq 3 | wc -l' 2>&1
+    $ErrorActionPreference = 'Stop'
+    if ("$bb".Trim() -ne '3') { $failures.Add("busybox sh -c printed '$bb'") }
+    foreach ($f in 'LICENSE', 'SOURCE.txt') {
+        if (-not (Test-Path (Join-Path $reloc "licenses\busybox\$f"))) { $failures.Add("licenses\busybox\$f is missing") }
+    }
+    if (-not (Get-ChildItem (Join-Path $reloc 'licenses\busybox') -Filter 'busybox-w32-*.tgz')) { $failures.Add("busybox's source is missing") }
+    Write-Host "    php $phpVer, $jqVer, GraphicsMagick $gmVer, busybox sh OK" -ForegroundColor DarkGray
 
     # --- 3. a program that uses every library ------------------------------
     Write-Host "==> Linking and running a program that uses every library" -ForegroundColor Cyan
@@ -174,6 +185,10 @@ int main(int argc, char** argv) {
             }
         }
     } finally { Pop-Location }
+} catch {
+    # Any error that ends the checks early (a missing program is one) must
+    # fail the verification, not skip the rest of it.
+    $failures.Add("verification stopped: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))")
 } finally {
     Remove-Item -Recurse -Force $reloc -ErrorAction SilentlyContinue
 }

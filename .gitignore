@@ -6,6 +6,7 @@
 /GStreamer.framework/
 /gstreamer/
 /php/
+/licenses/
 /output/
 /BUILD_INFO.txt
 /BUILD_INFO.json

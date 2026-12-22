@@ -7,7 +7,7 @@ drift. Publishes output\fpp-windows-dependencies-x64.zip.
 
 Toolset: Visual Studio 2026 (MSVC), x64, DLLs against the dynamic CRT (/MD),
 Release with PDBs. Downloaded rather than built: GStreamer (its MSVC
-package), PHP (its own Windows build) and jq. GraphicsMagick and PThreads4W
+package), PHP (its own Windows build), jq and busybox-w32. GraphicsMagick and PThreads4W
 come from vcpkg (VCPKG_VERSION).
 
 Usage:
@@ -38,6 +38,7 @@ $Libraries = @(
     @{ Name = 'drogon';    Script = 'build_drogon.ps1';      Submodule = 'submodules/drogon' }
     @{ Name = 'php';       Script = 'install_php.ps1';       Submodule = @() }
     @{ Name = 'jq';        Script = 'install_jq.ps1';        Submodule = @() }
+    @{ Name = 'busybox';   Script = 'install_busybox.ps1';   Submodule = @() }
 )
 
 # --- version-sync gate ------------------------------------------------------
@@ -109,7 +110,7 @@ if ($onlyNames) {
 # between versions can't linger and shadow the current one.
 if (-not $onlyNames) {
     Write-Host "==> Cleaning previous output tree" -ForegroundColor Cyan
-    foreach ($d in @($FPP_LIB_DIR, $FPP_INC_DIR, $FPP_BIN_DIR, $FPP_GST_DIR, $FPP_PHP_DIR)) {
+    foreach ($d in @($FPP_LIB_DIR, $FPP_INC_DIR, $FPP_BIN_DIR, $FPP_GST_DIR, $FPP_PHP_DIR, (Join-Path $FPP_DEPS_DIR 'licenses'))) {
         Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue
     }
     foreach ($d in @($FPP_LIB_DIR, $FPP_INC_DIR, $FPP_BIN_DIR)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
@@ -154,6 +155,7 @@ $stamp = [ordered]@{
     php            = (Read-Pin PHP_VERSION version).version
     graphicsmagick = (Read-Pin GRAPHICSMAGICK_VERSION version).version
     jq             = (Read-Pin JQ_VERSION version).version
+    busybox        = (Read-Pin BUSYBOX_VERSION version).version
     vcpkg          = (Read-Pin VCPKG_VERSION commit).commit
     submodules     = $subs
 }
@@ -174,7 +176,7 @@ if (-not $SkipPackage -and -not $onlyNames) {
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $stage = Join-Path $output 'fpp-windows-dependencies'
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    foreach ($d in @('lib', 'include', 'bin', 'gstreamer', 'php')) {
+    foreach ($d in @('lib', 'include', 'bin', 'gstreamer', 'php', 'licenses')) {
         $src = Join-Path $PSScriptRoot $d
         if (Test-Path $src) { Copy-Item $src $stage -Recurse -Force }
     }

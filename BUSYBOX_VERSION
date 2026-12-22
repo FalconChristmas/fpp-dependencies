@@ -1,0 +1,13 @@
+# busybox-w32 (frippery.org), Windows only: FPP's shell there, for its .sh
+# scripts and its own system()/popen() commands. Installed as bin\busybox.exe.
+# It is GPLv2, so the bundle carries its license and the source of this exact
+# build under licenses\busybox\.
+#
+#   version         the FRP build name
+#   windows_sha256  of busybox-w64u-<version>.exe (64-bit, Unicode), as in
+#                   frippery.org/files/busybox/SHA256SUM
+#   source_sha256   of busybox-w32-<version>.tgz, the matching source (not
+#                   in SHA256SUM; computed when this pin was set)
+version=FRP-6354-g5f09fb446
+windows_sha256=36b266923fc5765b42f5f981319f39568498fba60b53ccf26e8fc1e575e2a9a9
+source_sha256=950d2c73e979e54c65c7723668406d1d6e740fc474f41516a82ddae805fbf24b

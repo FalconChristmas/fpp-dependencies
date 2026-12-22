@@ -23,6 +23,10 @@ What is in a bundle
   PHP 8.4          php, php-fpm (macOS) / php-cgi (Windows), with the
                    extensions FPP's web UI uses and OPcache.
   jq
+  busybox-w32      Windows only: bin\busybox.exe, the shell for FPP's .sh
+                   scripts and its system()/popen() commands. GPLv2: its
+                   license and the source of the same build are in
+                   licenses\busybox\ and must ship with the app.
 
 Pins
 ====
@@ -34,6 +38,7 @@ Pins
   JQ_VERSION              tag of submodules/jq (macOS builds it) and the sha256 of
                           jq's own Windows binary. build_windows.ps1 fails if the
                           tag and the submodule's commit disagree.
+  BUSYBOX_VERSION         busybox-w32 build (Windows) and the sha256 of its exe and source.
   VCPKG_VERSION           the vcpkg commit the Windows leg builds GraphicsMagick
                           and PThreads4W from. build_vcpkg.ps1 fails if vcpkg's
                           graphicsmagick is not GRAPHICSMAGICK_VERSION.
@@ -75,7 +80,7 @@ Windows notes
   Downloaded rather than built: GStreamer (its MSVC installer, run silently
   into a scratch folder and uninstalled again once copied, so the machine is
   left as it was), PHP (windows.php.net's NTS x64 build; FPP's front door runs
-  php-cgi as its FastCGI server, php-fpm being Unix-only) and jq.
+  php-cgi as its FastCGI server, php-fpm being Unix-only), jq and busybox-w32.
 
   GraphicsMagick's own Windows builds contain only DLLs (no import libraries
   or headers, even with its "development" option), so Magick++ comes from
