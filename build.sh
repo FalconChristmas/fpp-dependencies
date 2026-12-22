@@ -56,8 +56,7 @@ if [ ${#ONLY[@]} -eq 0 ]; then
 fi
 mkdir -p "${FPP_DEPS_DIR}/lib" "${FPP_DEPS_DIR}/include" "${FPP_DEPS_DIR}/bin" "${FPP_DEPS_DIR}/share"
 
-# --depth 1: the pins are exact commits, and FFmpeg's full history is large.
-git submodule update --init --force --depth 1
+git submodule update --init --force
 
 cd submodules
 
