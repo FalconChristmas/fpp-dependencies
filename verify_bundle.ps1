@@ -88,7 +88,20 @@ try {
         if (-not (Test-Path (Join-Path $reloc "licenses\busybox\$f"))) { $failures.Add("licenses\busybox\$f is missing") }
     }
     if (-not (Get-ChildItem (Join-Path $reloc 'licenses\busybox') -Filter 'busybox-w32-*.tgz')) { $failures.Add("busybox's source is missing") }
-    Write-Host "    php $phpVer, $jqVer, GraphicsMagick $gmVer, busybox sh OK" -ForegroundColor DarkGray
+    # ffmpeg/ffprobe as FPP's pages use them: decode a file, measure its
+    # loudness with ebur128 (Normalize), and probe it as JSON.
+    $tone = Join-Path $reloc 'tone.m4a'
+    $ErrorActionPreference = 'Continue'
+    & (Join-Path $reloc 'bin\ffmpeg.exe') -v error -f lavfi -i sine=frequency=440:duration=2 -c:a aac -y $tone 2>&1 | Out-Null
+    $loud = & (Join-Path $reloc 'bin\ffmpeg.exe') -hide_banner -nostats -i $tone -af ebur128 -f null - 2>&1 | Out-String
+    $probe = & (Join-Path $reloc 'bin\ffprobe.exe') -v error -print_format json -show_format -show_streams $tone 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($loud -notmatch 'Integrated loudness') { $failures.Add("ffmpeg could not measure loudness with ebur128") }
+    if ($probe -notmatch '"codec_name": "aac"') { $failures.Add("ffprobe could not probe the test file as JSON") }
+    foreach ($f in 'LICENSE.txt', 'SOURCE.txt') {
+        if (-not (Test-Path (Join-Path $reloc "licenses\ffmpeg\$f"))) { $failures.Add("licenses\ffmpeg\$f is missing") }
+    }
+    Write-Host "    php $phpVer, $jqVer, GraphicsMagick $gmVer, busybox sh OK, ffmpeg/ffprobe OK" -ForegroundColor DarkGray
 
     # --- 3. a program that uses every library ------------------------------
     Write-Host "==> Linking and running a program that uses every library" -ForegroundColor Cyan

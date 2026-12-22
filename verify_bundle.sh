@@ -94,12 +94,21 @@ for a in ${FPP_ARCHS}; do
             FAILURES+=("php ${a}: ${m}")
         fi
     done
-    for c in "bin/php-fpm -v" "bin/jq --version" "bin/gm version"; do
+    for c in "bin/php-fpm -v" "bin/jq --version" "bin/gm version" "bin/ffmpeg -version" "bin/ffprobe -version"; do
         if ! arch -"${a}" "${RELOC}"/${c} > /dev/null 2>&1; then
             echo "    FAILED (${a}): ${c}"
             FAILURES+=("${c} ${a}")
         fi
     done
+    # ffmpeg/ffprobe as FPP's pages use them: decode a file, measure its
+    # loudness with ebur128 (Normalize), and probe it as JSON.
+    tone="${RELOC}/tone-${a}.m4a"
+    if ! arch -"${a}" "${RELOC}/bin/ffmpeg" -v error -f lavfi -i "sine=frequency=440:duration=2" -c:a aac -y "${tone}" ||
+       ! arch -"${a}" "${RELOC}/bin/ffmpeg" -hide_banner -nostats -i "${tone}" -af ebur128 -f null - 2>&1 | grep -q "Integrated loudness" ||
+       ! arch -"${a}" "${RELOC}/bin/ffprobe" -v error -print_format json -show_format -show_streams "${tone}" | grep -q '"codec_name": "aac"'; then
+        echo "    FAILED (${a}): ffmpeg encode / ebur128 / ffprobe json"
+        FAILURES+=("ffmpeg ${a}")
+    fi
     echo "    ${a}: $(arch -"${a}" "${RELOC}/bin/php" -r 'echo PHP_VERSION;'), $(arch -"${a}" "${RELOC}/bin/jq" --version), $(arch -"${a}" "${RELOC}/bin/gm" version | head -1 | awk '{print $1, $2}')"
 done
 

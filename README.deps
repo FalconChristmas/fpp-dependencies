@@ -23,6 +23,13 @@ What is in a bundle
   PHP 8.4          php, php-fpm (macOS) / php-cgi (Windows), with the
                    extensions FPP's web UI uses and OPcache.
   jq
+  ffmpeg, ffprobe  FFmpeg 8.1's programs, for FPP's web UI (media probing,
+                   Normalize's loudness measurement, the media report). LGPL
+                   builds: macOS builds them statically from submodules/ffmpeg;
+                   Windows takes BtbN/FFmpeg-Builds' LGPL shared build of the
+                   same commit (ffmpeg.exe, ffprobe.exe and their DLLs, whose
+                   names differ from GStreamer's FFmpeg). Both bundles carry
+                   FFmpeg's license and source in licenses/ffmpeg/.
   busybox-w32      Windows only: bin\busybox.exe, the shell for FPP's .sh
                    scripts and its system()/popen() commands. GPLv2: its
                    license and the source of the same build are in
@@ -38,6 +45,9 @@ Pins
   JQ_VERSION              tag of submodules/jq (macOS builds it) and the sha256 of
                           jq's own Windows binary. build_windows.ps1 fails if the
                           tag and the submodule's commit disagree.
+  FFMPEG_VERSION          FFmpeg commit (git describe), the BtbN release holding its
+                          Windows build, and that zip's sha256. build_windows.ps1
+                          fails if submodules/ffmpeg is not that commit.
   BUSYBOX_VERSION         busybox-w32 build (Windows) and the sha256 of its exe and source.
   VCPKG_VERSION           the vcpkg commit the Windows leg builds GraphicsMagick
                           and PThreads4W from. build_vcpkg.ps1 fails if vcpkg's

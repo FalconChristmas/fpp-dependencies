@@ -34,9 +34,9 @@ ONLY=("$@")
 . ./env.sh
 
 # The tools the steps need beyond Xcode's (CI: brew install autoconf automake
-# libtool cmake ninja pkgconf zstd).
+# libtool cmake ninja pkgconf zstd nasm).
 missing=()
-for t in cmake ninja autoreconf automake pkg-config zstd; do
+for t in cmake ninja autoreconf automake pkg-config zstd nasm; do
     command -v "${t}" >/dev/null || missing+=("${t}")
 done
 command -v glibtoolize >/dev/null || command -v libtoolize >/dev/null || missing+=("libtool")
@@ -52,11 +52,12 @@ echo "Base Dir:  ${FPP_DEPS_DIR}"
 # current ones.
 if [ ${#ONLY[@]} -eq 0 ]; then
     rm -rf "${FPP_DEPS_DIR}/lib" "${FPP_DEPS_DIR}/include" "${FPP_DEPS_DIR}/bin" \
-           "${FPP_DEPS_DIR}/share" "${FPP_DEPS_DIR}/GStreamer.framework"
+           "${FPP_DEPS_DIR}/share" "${FPP_DEPS_DIR}/GStreamer.framework" "${FPP_DEPS_DIR}/licenses"
 fi
 mkdir -p "${FPP_DEPS_DIR}/lib" "${FPP_DEPS_DIR}/include" "${FPP_DEPS_DIR}/bin" "${FPP_DEPS_DIR}/share"
 
-git submodule update --init --force
+# --depth 1: the pins are exact commits, and FFmpeg's full history is large.
+git submodule update --init --force --depth 1
 
 cd submodules
 
@@ -75,6 +76,7 @@ run_step graphicsmagick ./build_graphicsmagick.sh
 run_step jq ./build_jq.sh
 # After libzip, which its zip extension uses.
 run_step php ./build_php.sh
+run_step ffmpeg ./build_ffmpeg.sh
 
 cd ..
 
@@ -107,7 +109,8 @@ fi
 EXPECTED="lib/libzstd.dylib lib/libjsoncpp.dylib lib/libbrotlienc.dylib lib/libcares.dylib \
 lib/libmosquitto.dylib lib/libusb-1.0.dylib lib/libzip.dylib lib/libtrantor.dylib lib/libdrogon.dylib \
 lib/libGraphicsMagick.dylib lib/libGraphicsMagick++.dylib lib/libGraphicsMagickWand.dylib \
-lib/php/extensions/opcache.so bin/php bin/php-fpm bin/jq bin/gm \
+lib/php/extensions/opcache.so bin/php bin/php-fpm bin/jq bin/gm bin/ffmpeg bin/ffprobe \
+licenses/ffmpeg/SOURCE.txt \
 GStreamer.framework/Versions/1.0/lib/libgstreamer-1.0.0.dylib"
 MISSING=()
 for f in ${EXPECTED}; do
@@ -137,6 +140,7 @@ echo "build.sh: all steps succeeded, everything expected is present, and the bun
     echo "gstreamer=$(pin GSTREAMER_VERSION version)"
     echo "php=$(pin PHP_VERSION version)"
     echo "graphicsmagick=$(pin GRAPHICSMAGICK_VERSION version)"
+    echo "ffmpeg=$(pin FFMPEG_VERSION version)"
     git submodule status | awk '{ sub("submodules/", "", $2); print $2 "=" $3 " " $1 }'
 } > "${FPP_DEPS_DIR}/BUILD_INFO.txt"
 
@@ -145,6 +149,6 @@ echo "build.sh: all steps succeeded, everything expected is present, and the bun
 ARCHIVE_NAME="fpp-macOS-dependencies"
 rm -rf output
 mkdir -p output
-tar -c -s "|^\./|${ARCHIVE_NAME}/|" ./lib ./include ./bin ./share ./GStreamer.framework ./BUILD_INFO.txt \
+tar -c -s "|^\./|${ARCHIVE_NAME}/|" ./lib ./include ./bin ./share ./GStreamer.framework ./licenses ./BUILD_INFO.txt \
   | zstd -19 -T0 -f -o "output/${ARCHIVE_NAME}.tar.zst"
 ls -la output

@@ -7,7 +7,7 @@ drift. Publishes output\fpp-windows-dependencies-x64.zip.
 
 Toolset: Visual Studio 2026 (MSVC), x64, DLLs against the dynamic CRT (/MD),
 Release with PDBs. Downloaded rather than built: GStreamer (its MSVC
-package), PHP (its own Windows build), jq and busybox-w32. GraphicsMagick and PThreads4W
+package), PHP (its own Windows build), jq, busybox-w32 and FFmpeg's programs. GraphicsMagick and PThreads4W
 come from vcpkg (VCPKG_VERSION).
 
 Usage:
@@ -39,6 +39,9 @@ $Libraries = @(
     @{ Name = 'php';       Script = 'install_php.ps1';       Submodule = @() }
     @{ Name = 'jq';        Script = 'install_jq.ps1';        Submodule = @() }
     @{ Name = 'busybox';   Script = 'install_busybox.ps1';   Submodule = @() }
+    # Downloaded (BtbN); the submodule is checked out, shallow, only for the
+    # source that licenses\ffmpeg\ carries.
+    @{ Name = 'ffmpeg';    Script = 'install_ffmpeg.ps1';    Submodule = 'submodules/ffmpeg' }
 )
 
 # --- version-sync gate ------------------------------------------------------
@@ -73,6 +76,32 @@ function Test-JqSync {
                    "submodules/jq is pinned to $($recorded.Substring(0,10)).")
         }
         Write-Host "    jq pin OK: $($pin.version)" -ForegroundColor DarkGray
+    } finally { Pop-Location }
+}
+
+# FFmpeg: macOS builds submodules/ffmpeg, Windows downloads BtbN's build of
+# FFMPEG_VERSION's commit, so the submodule's recorded commit must be the one
+# the version's -g<hash> names.
+function Test-FFmpegSync {
+    $pin = Read-Pin FFMPEG_VERSION version
+    $want = $pin.version -replace '^.*-g', ''
+    Push-Location $PSScriptRoot
+    try {
+        $ErrorActionPreference = 'Continue'
+        & git rev-parse --verify -q HEAD 2>&1 | Out-Null
+        $ErrorActionPreference = 'Stop'
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "not a git checkout with a commit: FFmpeg's pin can't be checked against submodules/ffmpeg"
+            return
+        }
+        $entry = & git ls-tree HEAD submodules/ffmpeg
+        if (-not $entry) { throw "submodules/ffmpeg is not a tracked submodule" }
+        $recorded = ($entry -split '\s+')[2]
+        if (-not $recorded.StartsWith($want)) {
+            throw ("FFmpeg version skew: FFMPEG_VERSION says '$($pin.version)' but submodules/ffmpeg is pinned to " +
+                   "$($recorded.Substring(0,10)).")
+        }
+        Write-Host "    ffmpeg pin OK: $($pin.version)" -ForegroundColor DarkGray
     } finally { Pop-Location }
 }
 
@@ -121,6 +150,7 @@ Initialize-Submodules -Paths (@($selected | ForEach-Object { $_.Submodule }) | S
 
 Write-Host "==> Checking cross-platform version pins" -ForegroundColor Cyan
 Test-JqSync
+Test-FFmpegSync
 
 $logDir = Join-Path $PSScriptRoot 'submodules'
 foreach ($lib in $selected) {
@@ -156,6 +186,7 @@ $stamp = [ordered]@{
     graphicsmagick = (Read-Pin GRAPHICSMAGICK_VERSION version).version
     jq             = (Read-Pin JQ_VERSION version).version
     busybox        = (Read-Pin BUSYBOX_VERSION version).version
+    ffmpeg         = (Read-Pin FFMPEG_VERSION version).version
     vcpkg          = (Read-Pin VCPKG_VERSION commit).commit
     submodules     = $subs
 }
