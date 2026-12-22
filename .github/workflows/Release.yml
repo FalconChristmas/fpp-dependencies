@@ -1,0 +1,82 @@
+name: Release
+
+# Builds FPP's dependency bundles for macOS and Windows and attaches them to
+# ONE release, so a tag ships a matched set:
+#
+#   macOS   : fpp-macOS-dependencies.tar.zst
+#   Windows : fpp-windows-dependencies-x64.zip
+#
+# Both legs build from the same pins (submodule commits and the *_VERSION
+# files), which is the point of keeping them in one repo.
+
+on:
+  push:
+    tags:
+    - '*'
+  workflow_dispatch:
+
+# Never cancelled mid-flight: publish runs only after every platform succeeds.
+concurrency:
+  group: fpp-dependencies-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Named explicitly rather than -latest, which moves between OS images
+          # on GitHub's schedule and would silently change the toolchain that
+          # produces a published bundle. BUILD_INFO records the exact versions.
+          - target: macos
+            runner: macos-26
+          - target: windows
+            runner: windows-2025-vs2026
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: 'false'      # build.sh / build_windows.ps1 init what they need
+
+    # ---------- macOS ----------
+    - name: Install macOS build tools
+      if: matrix.target == 'macos'
+      run: brew install autoconf automake libtool cmake ninja pkgconf zstd
+    - name: Build (macOS)
+      if: matrix.target == 'macos'
+      run: ./build.sh
+
+    # ---------- Windows ----------
+    - name: Build (Windows)
+      if: matrix.target == 'windows'
+      shell: pwsh
+      run: ./build_windows.ps1
+
+    - name: Upload bundle
+      uses: actions/upload-artifact@v4
+      with:
+        name: deps-${{ matrix.target }}
+        path: output/*
+        retention-days: 1     # same-run intermediate; the release is the product
+
+  publish:
+    name: Publish release
+    needs: build                     # every platform must succeed: a tag ships all or none
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        path: output
+        merge-multiple: true
+    - uses: ncipollo/release-action@v1
+      with:
+        allowUpdates: true
+        artifacts: "output/*"
+        token: ${{ secrets.GITHUB_TOKEN }}

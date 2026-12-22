@@ -1,0 +1,103 @@
+This repo builds the third-party dependency bundles for FPP's desktop builds
+(macOS and Windows) from ONE set of pins, so the platforms cannot drift:
+
+  macOS 12+, universal   ./build.sh                     -> output/fpp-macOS-dependencies.tar.zst
+  Windows x64 (MSVC)     .\build_windows.ps1            -> output\fpp-windows-dependencies-x64.zip
+
+Both are attached to the same GitHub release by .github/workflows/Release.yml;
+CI.yml builds both on every push. The layout follows xLights-dependencies.
+
+What is in a bundle
+===================
+
+  GStreamer 1.28   the official framework (macOS) / MSVC package (Windows),
+                   which also supplies FFmpeg, OpenSSL, curl, libxml2, zlib,
+                   TagLib and the image libraries. Everything here that needs
+                   one of those links GStreamer's copy, so there is one of each.
+  zstd, jsoncpp, brotli, c-ares, libusb, mosquitto (client library, TLS,
+  threading), trantor + drogon (FalconChristmas/drogon, fpp branch)
+                   built from the submodules.
+  libzip           macOS only, for PHP's zip extension (PHP's Windows build
+                   carries its own).
+  GraphicsMagick   Magick++ and gm.
+  PHP 8.4          php, php-fpm (macOS) / php-cgi (Windows), with the
+                   extensions FPP's web UI uses and OPcache.
+  jq
+
+Pins
+====
+
+  submodules/*            the commit each library is built from (release tags).
+  GSTREAMER_VERSION       release and the sha256 of each platform's package.
+  PHP_VERSION             release; source tarball (macOS) and Windows zip sha256.
+  GRAPHICSMAGICK_VERSION  release; source tarball sha256 (macOS).
+  JQ_VERSION              tag of submodules/jq (macOS builds it) and the sha256 of
+                          jq's own Windows binary. build_windows.ps1 fails if the
+                          tag and the submodule's commit disagree.
+  VCPKG_VERSION           the vcpkg commit the Windows leg builds GraphicsMagick
+                          and PThreads4W from. build_vcpkg.ps1 fails if vcpkg's
+                          graphicsmagick is not GRAPHICSMAGICK_VERSION.
+
+Every download is checked against its sha256; nothing floats.
+
+macOS notes
+===========
+
+  Universal (arm64 + x86_64), minimum macOS 12, shared libraries with @rpath
+  install names. make_relocatable.py rewrites every id and dependency to
+  @rpath and sets each binary's rpaths relative to itself, so the bundle works
+  from any folder. GStreamer.framework sits inside the bundle and is linked
+  through @rpath as well.
+
+  GStreamer's .pkg files are expanded with pkgutil, not installed: nothing is
+  written to /Library.
+
+  Nothing comes from Homebrew or MacPorts (CMake is told to ignore their
+  prefixes); Homebrew is used only for build tools (autoconf, automake,
+  libtool, cmake, ninja, pkgconf, zstd).
+
+  build.sh fails if any compile log reports an API "only available on macOS"
+  newer than 12 (configure checks against the newest SDK otherwise pick up
+  functions like pipe2 that macOS 12 lacks).
+
+  verify_bundle.sh copies the bundle elsewhere and checks every Mach-O's
+  architectures, minimum OS and load paths, runs php/php-fpm/jq/gm under both
+  architectures, and links and runs a program using every library.
+
+Windows notes
+=============
+
+  Toolset: Visual Studio 2026 (MSVC), x64, DLLs against the dynamic CRT (/MD),
+  Release with PDBs next to the DLLs. env.ps1 refuses older Visual Studios;
+  CI uses the explicitly named windows-2025-vs2026 image. BUILD_INFO.json
+  records the exact MSVC version. FPP_VCVARS_VER forces a specific toolset.
+
+  Downloaded rather than built: GStreamer (its MSVC installer, run silently
+  into a scratch folder and uninstalled again once copied, so the machine is
+  left as it was), PHP (windows.php.net's NTS x64 build; FPP's front door runs
+  php-cgi as its FastCGI server, php-fpm being Unix-only) and jq.
+
+  GraphicsMagick's own Windows builds contain only DLLs (no import libraries
+  or headers, even with its "development" option), so Magick++ comes from
+  vcpkg's graphicsmagick port instead. vcpkg also builds GraphicsMagick's
+  image libraries; their DLL names differ from GStreamer's, and only their
+  DLLs are copied, so nothing else links them by mistake.
+
+  libmosquitto's threading uses PThreads4W on Windows (vcpkg's pthreads port);
+  lib\cmake\PThreads4W holds a package config pointing into the bundle.
+
+  Code using jsoncpp's DLL must define JSON_DLL; jsoncpp.pc carries it.
+
+  verify_bundle.ps1 copies the bundle elsewhere and checks every DLL is x64,
+  uses the dynamic CRT and imports nothing missing; runs php (all required
+  extensions), php-cgi, jq and gm; and links and runs a program using every
+  library.
+
+Updating a library
+==================
+
+  Submodule: check out the new release tag in submodules/<lib> and commit the
+  submodule change. Downloads: change the version and sha256 in its
+  *_VERSION file (for jq, move submodules/jq to the same tag; for
+  GraphicsMagick, move VCPKG_VERSION to a vcpkg commit carrying that release).
+  Then build both legs (CI does) and tag a release.

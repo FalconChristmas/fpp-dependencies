@@ -1,0 +1,57 @@
+name: CI
+
+# Builds BOTH dependency legs on every push and pull request, so a break in
+# either shows up here rather than at tag time in Release.yml. Nothing is
+# published, and the Windows leg skips packaging.
+#
+# Release.yml is the same build plus packaging and publishing. Keep the two in
+# step: a change to how a platform builds belongs in both.
+#
+# Nothing is cached, on purpose: a cache key can only approximate what the
+# output depends on (a compiler upgrade or a build-script change would still
+# hit), and this repo changes rarely enough that a clean build every time is
+# affordable.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false      # one platform failing must not hide the other's result
+      matrix:
+        include:
+          - target: macos
+            runner: macos-26
+          - target: windows
+            runner: windows-2025-vs2026
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: 'false'      # build.sh / build_windows.ps1 init what they need
+
+    # ---------- macOS ----------
+    - name: Install macOS build tools
+      if: matrix.target == 'macos'
+      run: brew install autoconf automake libtool cmake ninja pkgconf zstd
+    - name: Build (macOS)
+      if: matrix.target == 'macos'
+      run: ./build.sh
+
+    # ---------- Windows ----------
+    - name: Build (Windows)
+      if: matrix.target == 'windows'
+      shell: pwsh
+      run: ./build_windows.ps1 -SkipPackage

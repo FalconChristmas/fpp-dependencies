@@ -1,0 +1,12 @@
+# The one PHP pin for both legs. See "PHP" in README.deps.
+#
+#   version         the release (FPPOS ships the same 8.4.x from Debian).
+#   source_sha256   of php-<version>.tar.xz from php.net, which the macOS leg
+#                   builds (the release tarball, not php-src: it carries a
+#                   generated configure, so no autoconf, bison or re2c).
+#   windows_sha256  of php-<version>-nts-Win32-vs17-x64.zip from
+#                   windows.php.net, which the Windows leg downloads; take it
+#                   from https://windows.php.net/downloads/releases/sha256sum.txt.
+version=8.4.29
+source_sha256=f9b561a9990affaf48d0bec376a6b8c15c3324db0eac178b2a90a31bd285db47
+windows_sha256=ed349675f2a8d34dd19867285465ee594e24157c4969c1fe7538366892f0eaa6

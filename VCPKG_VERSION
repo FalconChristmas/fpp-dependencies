@@ -1,0 +1,12 @@
+# The vcpkg commit the Windows leg builds its vcpkg ports from (see
+# submodules/vcpkg/vcpkg.json). Only Windows uses vcpkg:
+#
+#   graphicsmagick  GraphicsMagick's own Windows builds ship no import
+#                   libraries or headers, so Magick++ can't be linked from
+#                   them. Its version must match GRAPHICSMAGICK_VERSION
+#                   (build_vcpkg.ps1 checks).
+#   pthreads        PThreads4W, for libmosquitto's threading support.
+#
+# Moving this moves every vcpkg port at once; check graphicsmagick's version
+# in ports/graphicsmagick/vcpkg.json at the new commit.
+commit=a1a481ffa1643ace9c52b416a862a10537467ea1

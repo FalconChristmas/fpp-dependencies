@@ -1,0 +1,10 @@
+{
+  "name": "fpp-windows-dependencies",
+  "version-string": "1",
+  "description": "The vcpkg ports FPP's Windows dependency bundle builds: see VCPKG_VERSION.",
+  "builtin-baseline": "a1a481ffa1643ace9c52b416a862a10537467ea1",
+  "dependencies": [
+    "graphicsmagick",
+    "pthreads"
+  ]
+}

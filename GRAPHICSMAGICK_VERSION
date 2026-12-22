@@ -1,0 +1,10 @@
+# The one GraphicsMagick pin for both legs. See "GraphicsMagick" in README.deps.
+#
+#   version         the release. The macOS leg builds its tarball; the Windows
+#                   leg builds vcpkg's graphicsmagick port (vcpkg.json), whose
+#                   version must be this one (build_windows.ps1 checks):
+#                   GraphicsMagick's own Windows builds ship no import
+#                   libraries or headers, so Magick++ can't be linked from them.
+#   source_sha256   of GraphicsMagick-<version>.tar.xz
+version=1.3.49
+source_sha256=7efa070dc31116b4315061b39f84bc7181e8b060bf61214ec9af851131af9c81

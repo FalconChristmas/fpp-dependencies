@@ -1,0 +1,18 @@
+# The one GStreamer pin for both legs. See "GStreamer" in README.deps.
+#
+# GStreamer is downloaded, not built: gstreamer.freedesktop.org's own
+# packages are relocatable, carry every plugin FPP uses (and glib, FFmpeg for
+# the libav plugin, OpenSSL, curl, libxml2, zlib, the image libraries), and
+# are what most of FPP's other dependencies link against.
+#
+#   version         the release; both legs install this one.
+#   macos_sha256    of gstreamer-1.0-<version>-universal.pkg (runtime)
+#   macos_devel_sha256  of gstreamer-1.0-devel-<version>-universal.pkg
+#   windows_sha256  of gstreamer-1.0-msvc-x86_64-<version>.exe
+#
+# Take each from the .sha256sum next to the file on
+# https://gstreamer.freedesktop.org/data/pkg/.
+version=1.28.10
+macos_sha256=aefcfc170d13fdefc88823bfd0705da5e6cf7d9e99fd4c6f97145777aa3a67b9
+macos_devel_sha256=1ba986f922cf2c939b4cf43492f683cb787c4aa8ef52b43b6239c6f6dc5c6a40
+windows_sha256=7c43ad886d746267f818e84aeaddafca1f7d41099a35ef0762b7bef181d3df11

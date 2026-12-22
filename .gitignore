@@ -1,0 +1,21 @@
+# The bundle (build.sh / build_windows.ps1)
+/lib/
+/include/
+/bin/
+/share/
+/GStreamer.framework/
+/gstreamer/
+/php/
+/output/
+/BUILD_INFO.txt
+/BUILD_INFO.json
+/build_*.log
+submodules/*.log
+submodules/.downloads/
+# Per-library build folders, inside each submodule
+build-mac/
+build-win/
+__pycache__/
+submodules/.vcpkg/
+submodules/.vcpkg-installed/
+build-win-run.log
