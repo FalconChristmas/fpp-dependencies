@@ -45,6 +45,14 @@ Pins
 
 Every download is checked against its sha256; nothing floats.
 
+The "mirror" release holds a copy of every Windows download under the same
+file name. The Windows leg falls back to it when the official address fails
+or serves something else (GitHub's runners were once served a cut-off
+GStreamer installer). The copies are checked against the same pins. When a
+pin changes, upload the new file there too:
+
+  gh release upload mirror <file> -R FalconChristmas/fpp-dependencies
+
 macOS notes
 ===========
 

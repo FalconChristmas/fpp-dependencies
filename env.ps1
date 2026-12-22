@@ -182,10 +182,17 @@ function Read-Pin {
     return $pin
 }
 
+# Copies of every Windows download, under the same file names, as assets of
+# this repo's "mirror" release. Get-Pinned falls back to them when the
+# official address fails or serves something other than the pinned file
+# (GitHub's runners were once served a cut-off GStreamer installer, every
+# time, by the official server). Each copy is checked against the same pin,
+# so the mirror can only ever supply the identical file.
+$Global:FPP_MIRROR_URL = 'https://github.com/FalconChristmas/fpp-dependencies/releases/download/mirror'
+
 # Download URL to FILE (in submodules\.downloads) and check its sha256.
-# Retried, spaced out, on a failed connection AND on a wrong checksum (a
-# cut-off or substituted download): some of these come from one small
-# server, and a passing failure there should not fail a release build.
+# Each attempt tries the official URL, then the mirror; attempts are retried,
+# spaced out, on a failed connection AND on a wrong checksum.
 function Get-Pinned {
     param([Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][string]$File,
           [Parameter(Mandatory)][string]$Sha256)
@@ -193,28 +200,37 @@ function Get-Pinned {
     $want = $Sha256.ToUpper()
     if ((Test-Path $path) -and (Get-FileHash $path -Algorithm SHA256).Hash -eq $want) { return $path }
     $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is 10x slower drawing progress
+    $sources = @($Url, "$FPP_MIRROR_URL/$File")
     $delays = 0, 15, 60, 180
-    $why = ''
+    $why = @()
     for ($i = 0; $i -lt $delays.Count; $i++) {
         if ($delays[$i]) {
-            Write-Host "    attempt $i failed ($why); retrying in $($delays[$i])s" -ForegroundColor Yellow
+            Write-Host "    attempt $i failed; retrying in $($delays[$i])s" -ForegroundColor Yellow
             Start-Sleep -Seconds $delays[$i]
         }
-        Remove-Item $path -Force -ErrorAction SilentlyContinue
-        Write-Host "    downloading $Url" -ForegroundColor DarkGray
-        try { $resp = Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -Uri $Url -OutFile $path -PassThru }
-        catch { $why = $_.Exception.Message; continue }
-        $got = (Get-FileHash $path -Algorithm SHA256).Hash
-        if ($got -eq $want) { return $path }
-        # Say what arrived instead: a cut-off file, or a page some filter
-        # served with status 200 (its type and first bytes tell which).
-        $bytes = [IO.File]::ReadAllBytes($path)
-        $first = -join ($bytes[0..([Math]::Min(159, $bytes.Length - 1))] | ForEach-Object { if ($_ -ge 32 -and $_ -lt 127) { [char]$_ } else { '.' } })
-        $why = "got $($bytes.Length) bytes (HTTP $($resp.StatusCode), $($resp.Headers['Content-Type'])) with sha256 $got, " +
-               "expected $Sha256; it begins: $first"
+        $why = @()
+        foreach ($src in $sources) {
+            Remove-Item $path -Force -ErrorAction SilentlyContinue
+            Write-Host "    downloading $src" -ForegroundColor DarkGray
+            try { $resp = Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -Uri $src -OutFile $path -PassThru }
+            catch {
+                $why += "${src}: $($_.Exception.Message)"
+                Write-Host "      $($why[-1])" -ForegroundColor Yellow
+                continue
+            }
+            $got = (Get-FileHash $path -Algorithm SHA256).Hash
+            if ($got -eq $want) { return $path }
+            # Say what arrived instead: a cut-off file, or a page some filter
+            # served with status 200 (its type and first bytes tell which).
+            $bytes = [IO.File]::ReadAllBytes($path)
+            $first = -join ($bytes[0..([Math]::Min(159, $bytes.Length - 1))] | ForEach-Object { if ($_ -ge 32 -and $_ -lt 127) { [char]$_ } else { '.' } })
+            $why += "${src}: got $($bytes.Length) bytes (HTTP $($resp.StatusCode), $($resp.Headers['Content-Type'])) " +
+                    "with sha256 $got, expected $Sha256; it begins: $first"
+            Write-Host "      $($why[-1])" -ForegroundColor Yellow
+        }
     }
     Remove-Item $path -Force -ErrorAction SilentlyContinue
-    throw "downloading $Url failed $($delays.Count) times; last: $why"
+    throw "downloading $File failed $($delays.Count) times from every source; last: $($why -join ' | ')"
 }
 
 # Run an Inno Setup installer silently into a scratch folder, copy what it

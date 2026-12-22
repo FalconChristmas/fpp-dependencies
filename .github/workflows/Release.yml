@@ -11,8 +11,11 @@ name: Release
 
 on:
   push:
+    # Version tags only: the "mirror" tag holds the copies of the Windows
+    # downloads (see FPP_MIRROR_URL in env.ps1) and must not get a build.
     tags:
-    - '*'
+    - '[0-9]*'
+    - 'v[0-9]*'
   workflow_dispatch:
 
 # Never cancelled mid-flight: publish runs only after every platform succeeds.
