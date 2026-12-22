@@ -80,7 +80,16 @@ while IFS= read -r f; do
         BAD=$((BAD + 1))
     fi
 done < <(find "${RELOC}/lib" "${RELOC}/bin" \( -name '*.pc' -o -name '*-config' \) -type f)
-[ "${BAD}" -gt 0 ] && FAILURES+=("${BAD} file(s) naming the build folder") || echo "    OK"
+# What the *-config scripts print must be the bundle's real folder (a variable
+# left in single quotes prints as '${fpp_deps_root}', not a path).
+for f in "${RELOC}"/bin/*-config; do
+    out=$("${f}" --prefix --cppflags --ldflags --libs 2>&1)
+    if [[ "${out}" == *'$'* ]] || [[ "${out}" != *"-L${RELOC}/lib"* ]]; then
+        echo "    WRONG OUTPUT: ${f#${RELOC}/}: ${out%%$'\n'*}"
+        BAD=$((BAD + 1))
+    fi
+done
+[ "${BAD}" -gt 0 ] && FAILURES+=("${BAD} file(s) naming the build folder or printing no real path") || echo "    OK"
 
 # ---------------------------------------------------------------------------
 echo "==> Running the programs"

@@ -122,7 +122,15 @@ for n in ('GraphicsMagick-config', 'GraphicsMagick++-config', 'GraphicsMagickWan
     if os.path.exists(p):
         s = open(p).read()
         s = s.replace(ROOT, '${fpp_deps_root}')
-        s = s.replace('#!/bin/sh\n', '#!/bin/sh\nfpp_deps_root="$(cd "$(dirname "$0")/.." && pwd)"\n', 1)
+        # Inside '...' the shell does not expand it: close the quotes around it
+        # ('-L'"${fpp_deps_root}"'/lib'), so --ldflags prints the real folder.
+        s = '\n'.join(re.sub(r"'[^']*'", lambda m: m.group(0).replace('${fpp_deps_root}', '\'"${fpp_deps_root}"\''), line)
+                       if '${fpp_deps_root}' in line else line for line in s.split('\n'))
+        # GraphicsMagickWand-config runs GraphicsMagick-config from PATH:
+        # make it the bundle's own.
+        s = re.sub(r'`GraphicsMagick-config ([^`]*)`', r'$("${fpp_deps_root}/bin/GraphicsMagick-config" \1)', s)
+        if 'fpp_deps_root="' not in s:
+            s = s.replace('#!/bin/sh\n', '#!/bin/sh\nfpp_deps_root="$(cd "$(dirname "$0")/.." && pwd)"\n', 1)
         open(p, 'w').write(s)
 
 print(f'make_relocatable: {changed} Mach-O files updated')
