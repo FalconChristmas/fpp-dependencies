@@ -7,7 +7,8 @@ drift. Publishes output\fpp-windows-dependencies-x64.zip.
 
 Toolset: Visual Studio 2026 (MSVC), x64, DLLs against the dynamic CRT (/MD),
 Release with PDBs. Downloaded rather than built: GStreamer (its MSVC
-package), PHP (its own Windows build), jq, busybox-w32 and FFmpeg's programs. GraphicsMagick and PThreads4W
+package), PHP (its own Windows build), jq, busybox-w32, FFmpeg's programs and
+git. GraphicsMagick and PThreads4W
 come from vcpkg (VCPKG_VERSION).
 
 Usage:
@@ -42,6 +43,7 @@ $Libraries = @(
     # Downloaded (BtbN); the submodule is checked out, shallow, only for the
     # source that licenses\ffmpeg\ carries.
     @{ Name = 'ffmpeg';    Script = 'install_ffmpeg.ps1';    Submodule = 'submodules/ffmpeg' }
+    @{ Name = 'git';       Script = 'install_git.ps1';       Submodule = @() }
 )
 
 # --- version-sync gate ------------------------------------------------------
@@ -139,7 +141,7 @@ if ($onlyNames) {
 # between versions can't linger and shadow the current one.
 if (-not $onlyNames) {
     Write-Host "==> Cleaning previous output tree" -ForegroundColor Cyan
-    foreach ($d in @($FPP_LIB_DIR, $FPP_INC_DIR, $FPP_BIN_DIR, $FPP_GST_DIR, $FPP_PHP_DIR, (Join-Path $FPP_DEPS_DIR 'licenses'))) {
+    foreach ($d in @($FPP_LIB_DIR, $FPP_INC_DIR, $FPP_BIN_DIR, $FPP_GST_DIR, $FPP_PHP_DIR, (Join-Path $FPP_DEPS_DIR 'git'), (Join-Path $FPP_DEPS_DIR 'licenses'))) {
         Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue
     }
     foreach ($d in @($FPP_LIB_DIR, $FPP_INC_DIR, $FPP_BIN_DIR)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
@@ -187,6 +189,7 @@ $stamp = [ordered]@{
     jq             = (Read-Pin JQ_VERSION version).version
     busybox        = (Read-Pin BUSYBOX_VERSION version).version
     ffmpeg         = (Read-Pin FFMPEG_VERSION version).version
+    git            = (Read-Pin GIT_VERSION windows_release).windows_release
     vcpkg          = (Read-Pin VCPKG_VERSION commit).commit
     submodules     = $subs
 }
@@ -207,7 +210,7 @@ if (-not $SkipPackage -and -not $onlyNames) {
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $stage = Join-Path $output 'fpp-windows-dependencies'
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    foreach ($d in @('lib', 'include', 'bin', 'gstreamer', 'php', 'licenses')) {
+    foreach ($d in @('lib', 'include', 'bin', 'gstreamer', 'php', 'git', 'licenses')) {
         $src = Join-Path $PSScriptRoot $d
         if (Test-Path $src) { Copy-Item $src $stage -Recurse -Force }
     }

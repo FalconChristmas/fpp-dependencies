@@ -1,0 +1,19 @@
+# git, for the plugins of FPP's desktop apps: FPP clones and updates them with
+# it, and a Mac or a Windows PC has none unless the user installed it. GPLv2:
+# both bundles carry its license and the source of this version under
+# licenses/git/.
+#
+#   version                the git release; macOS builds it
+#   source_sha256          of git-<version>.tar.xz (kernel.org's sha256sums.asc)
+#   windows_release        the Git for Windows release of it, whose MinGit
+#                          (its package for other programs) Windows takes
+#                          git.exe from
+#   windows_file           the name of that zip
+#   windows_sha256         of the zip, as in the release's notes
+#   windows_source_sha256  of GitHub's <windows_release>.tar.gz of the source
+version=2.56.1
+source_sha256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
+windows_release=v2.56.1.windows.2
+windows_file=MinGit-2.56.1.2-busybox-64-bit.zip
+windows_sha256=5384d777e7254568dc79a137e7d04e2b6070076af399d574bff06c3f3ffa53f0
+windows_source_sha256=853eb9e041031c896d72939c1c5ebac5afb90d2a935214a9f19c962d13c1cbd6

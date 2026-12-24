@@ -19,7 +19,7 @@ $failures = New-Object System.Collections.Generic.List[string]
 $reloc = Join-Path $env:TEMP ("fpp-bundle-verify-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 Write-Host "    copying the bundle to $reloc" -ForegroundColor DarkGray
 New-Item -ItemType Directory -Force -Path $reloc | Out-Null
-foreach ($d in 'bin', 'lib', 'include', 'gstreamer', 'php', 'licenses') {
+foreach ($d in 'bin', 'lib', 'include', 'gstreamer', 'php', 'git', 'licenses') {
     $src = Join-Path $Bundle $d
     if (-not (Test-Path $src)) { $failures.Add("the bundle has no $d\"); continue }
     & robocopy $src (Join-Path $reloc $d) /E /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -77,6 +77,24 @@ try {
     $jqVer = & (Join-Path $reloc 'bin\jq.exe') --version
     $gm = & (Join-Path $reloc 'bin\gm.exe') version 2>&1 | Select-Object -First 1
     if ($gm -notmatch '^GraphicsMagick (\S+)') { $failures.Add("gm version printed: $gm") } else { $gmVer = $Matches[1] }
+    # git as FPP uses it for plugins: files come back with their line endings,
+    # and the https helper runs (cloning from a folder instead would need sh):
+    # it must get as far as finding nobody there.
+    $g = Join-Path $reloc 'git\cmd\git.exe'
+    $who = '-c', 'user.name=t', '-c', 'user.email=t@example.com'
+    $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    & $g init -q "$reloc\repo" 2>&1 | Out-Null
+    [IO.File]::WriteAllText("$reloc\repo\f", "one`ntwo`n")
+    & $g -C "$reloc\repo" add f 2>&1 | Out-Null
+    & $g -C "$reloc\repo" @who commit -q -m first 2>&1 | Out-Null
+    Remove-Item "$reloc\repo\f"
+    & $g -C "$reloc\repo" checkout -q HEAD -- f 2>&1 | Out-Null
+    $https = "$(& $g ls-remote https://127.0.0.1:1/x.git 2>&1)"
+    $ErrorActionPreference = $prevEAP
+    if (-not (Test-Path "$reloc\repo\f") -or [IO.File]::ReadAllText("$reloc\repo\f") -ne "one`ntwo`n") { $failures.Add('git did not give a file back as it was') }
+    if ($https -notmatch 'connect') { $failures.Add("git's https helper said '$https'") }
+    foreach ($f in 'LICENSE.txt', 'SOURCE.txt') { if (-not (Test-Path (Join-Path $reloc "licenses\git\$f"))) { $failures.Add("licenses\git\$f is missing") } }
+
     # busybox as FPP uses it: sh -c running a pipeline of its own applets.
     # No double quotes inside the argument: PowerShell 5.1 drops them when it
     # builds a native command line.

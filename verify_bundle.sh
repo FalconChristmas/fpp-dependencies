@@ -30,7 +30,7 @@ echo "==> Relocating bundle for verification"
 echo "    from: ${SRC}"
 echo "    to:   ${RELOC}"
 mkdir -p "${RELOC}"
-for d in lib include bin share GStreamer.framework; do
+for d in lib include bin libexec share GStreamer.framework; do
     # -c: an APFS clone, so the copy of GStreamer costs no time or space.
     [ -e "${SRC}/${d}" ] && cp -Rc "${SRC}/${d}" "${RELOC}/"
 done
@@ -117,6 +117,19 @@ for a in ${FPP_ARCHS}; do
        ! arch -"${a}" "${RELOC}/bin/ffprobe" -v error -print_format json -show_format -show_streams "${tone}" | grep -q '"codec_name": "aac"'; then
         echo "    FAILED (${a}): ffmpeg encode / ebur128 / ffprobe json"
         FAILURES+=("ffmpeg ${a}")
+    fi
+    # git as FPP uses it for plugins, with no other git to help: a clone, and
+    # its https helper, which must get as far as finding nobody there.
+    g=(env -i "HOME=${RELOC}/home-${a}" PATH=/usr/bin:/bin GIT_CONFIG_NOSYSTEM=1 arch -"${a}" "${RELOC}/bin/git"
+       -c user.name=t -c user.email=t@example.com -c init.defaultBranch=main)
+    mkdir -p "${RELOC}/home-${a}"
+    if ! { "${g[@]}" init -q "${RELOC}/repo-${a}" && echo hello > "${RELOC}/repo-${a}/f" &&
+           "${g[@]}" -C "${RELOC}/repo-${a}" add f && "${g[@]}" -C "${RELOC}/repo-${a}" commit -q -m first &&
+           "${g[@]}" clone -q "file://${RELOC}/repo-${a}" "${RELOC}/clone-${a}" &&
+           [ "$(cat "${RELOC}/clone-${a}/f")" = hello ]; } ||
+       ! "${g[@]}" ls-remote https://127.0.0.1:1/x.git 2>&1 | grep -qi "connect"; then
+        echo "    FAILED (${a}): git clone / https"
+        FAILURES+=("git ${a}")
     fi
     echo "    ${a}: $(arch -"${a}" "${RELOC}/bin/php" -r 'echo PHP_VERSION;'), $(arch -"${a}" "${RELOC}/bin/jq" --version), $(arch -"${a}" "${RELOC}/bin/gm" version | head -1 | awk '{print $1, $2}')"
 done

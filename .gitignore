@@ -2,6 +2,8 @@
 /lib/
 /include/
 /bin/
+/libexec/
+/git/
 /share/
 /GStreamer.framework/
 /gstreamer/

@@ -35,6 +35,13 @@ What is in a bundle
                    license and the source of the same build are in
                    licenses\busybox\ and must ship with the app.
 
+  git              for the plugins of FPP's desktop apps, which are git clones:
+                   git itself and its http(s) helper, nothing else. macOS builds
+                   it (bin/git, libexec/git-core, share/git-core); Windows takes
+                   the same few files out of Git for Windows' MinGit (git\, with
+                   git\cmd for the PATH). GPLv2: its license and source are in
+                   licenses/git/ and must ship with the app.
+
 Pins
 ====
 
@@ -49,6 +56,8 @@ Pins
                           Windows build, and that zip's sha256. build_windows.ps1
                           fails if submodules/ffmpeg is not that commit.
   BUSYBOX_VERSION         busybox-w32 build (Windows) and the sha256 of its exe and source.
+  GIT_VERSION             git release and its source's sha256; the Git for Windows
+                          release of it, with the sha256 of MinGit and its source.
   VCPKG_VERSION           the vcpkg commit the Windows leg builds GraphicsMagick
                           and PThreads4W from. build_vcpkg.ps1 fails if vcpkg's
                           graphicsmagick is not GRAPHICSMAGICK_VERSION.
